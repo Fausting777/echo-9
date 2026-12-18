@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.7",
+  "Category": "Games",
+  "Description": "ECHO-9 original survival horror vertical slice",
+  "Modules": [
+    {
+      "Name": "Echo9",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
