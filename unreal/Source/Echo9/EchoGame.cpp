@@ -14,6 +14,9 @@
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 #include "InputCoreTypes.h"
+#include "HAL/PlatformMisc.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "TimerManager.h"
 
 AEchoProp::AEchoProp() {
@@ -132,6 +135,53 @@ AEchoMode::AEchoMode(){
 void AEchoMode::StartPlay(){
  BuildLevel();Super::StartPlay();
  if(APlayerController* PC=GetWorld()->GetFirstPlayerController();PC&&!PC->GetPawn())RestartPlayer(PC);
+#if !UE_BUILD_SHIPPING
+ if(FParse::Param(FCommandLine::Get(),TEXT("Echo9SmokeTest"))) {
+  GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this,[this](){
+   auto Check=[](bool Ok,const TCHAR* Stage){
+    UE_LOG(LogTemp,Display,TEXT("ECHO9_SMOKE %s %s"), Ok?TEXT("PASS"):TEXT("FAIL"),Stage);
+    return Ok;
+   };
+   AEchoPlayer* P=Cast<AEchoPlayer>(UGameplayStatics::GetPlayerPawn(this,0));
+   bool Ok=Check(P!=nullptr,TEXT("player spawn"));
+   if(!P){ FPlatformMisc::RequestExitWithStatus(false,1); return; }
+   bool WasLit=P->Lamp->IsVisible();
+   P->ToggleLamp();
+   Ok&=Check(WasLit!=P->Lamp->IsVisible(),TEXT("flashlight"));
+   P->ToggleLamp();
+   const int OldCharge=P->Charge;
+   P->Fire();
+   Ok&=Check(P->Charge==OldCharge-1,TEXT("fire"));
+   P->Reload();
+   Ok&=Check(P->Reloading,TEXT("reload initiated"));
+   TArray<FVector> CellPositions;
+   FVector Generator=FVector::ZeroVector, Airlock=FVector::ZeroVector;
+   int Meshes=0, Drones=0;
+   for(TActorIterator<AEchoProp> It(GetWorld());It;++It) {
+    if(It->Kind==1)CellPositions.Add(It->GetActorLocation());
+    if(It->Kind==2)Generator=It->GetActorLocation();
+    if(It->Kind==3)Airlock=It->GetActorLocation();
+    if(It->Kind==4){++Drones;It->SetActorTickEnabled(false);}
+    if(const UStaticMesh* Mesh=It->Mesh->GetStaticMesh(); Mesh && Mesh->GetPathName().StartsWith(TEXT("/Game/Echo9/Meshes/")))++Meshes;
+   }
+   Ok&=Check(CellPositions.Num()==3 && Drones==4 && !Generator.IsZero() && !Airlock.IsZero(),TEXT("objectives and sentinels"));
+   Ok&=Check(Meshes==10,TEXT("Blender meshes in live level"));
+   auto UseAt=[P](FVector Point){
+    P->SetActorLocation(FVector(Point.X,Point.Y+88,100),false,nullptr,ETeleportType::TeleportPhysics);
+    P->Interact();
+   };
+   UseAt(Airlock);
+   Ok&=Check(!P->Ended,TEXT("airlock locked before power"));
+   for(FVector Point:CellPositions)UseAt(Point);
+   Ok&=Check(P->Fuses==3,TEXT("collected three cells"));
+   UseAt(Generator);
+   Ok&=Check(P->Powered,TEXT("generator restored power"));
+   UseAt(Airlock);
+   Ok&=Check(P->Won&&P->Ended,TEXT("escape and win"));
+   FPlatformMisc::RequestExitWithStatus(false,Ok?0:1);
+  }));
+ }
+#endif
 }
 void AEchoMode::BuildLevel(){
  UWorld* W=GetWorld();
