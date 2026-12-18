@@ -1,0 +1,29 @@
+{
+  "SM_CorridorBay": {
+    "parts": 180,
+    "triangles_evaluated": 19792,
+    "dimensions_m": [
+      3.52,
+      4.0,
+      3.45
+    ]
+  },
+  "SM_SentinelDrone": {
+    "parts": 28,
+    "triangles_evaluated": 5256,
+    "dimensions_m": [
+      1.112,
+      0.738,
+      0.962
+    ]
+  },
+  "SM_EmergencyCell": {
+    "parts": 30,
+    "triangles_evaluated": 4712,
+    "dimensions_m": [
+      0.64,
+      0.51,
+      0.53
+    ]
+  }
+}
